@@ -32,7 +32,7 @@ export default async function handler(req, res) {
   if (!LLM_API_KEY || !LLM_BASE_URL || !LLM_MODEL) return res.status(500).json({ error: 'Set LLM_API_KEY, LLM_BASE_URL and LLM_MODEL' });
 
   const messages = [{ role: 'system', content: SYSTEM + `\nWrite all text for the user, including letters, in ${lang === 'Hindi' ? 'Hindi' : 'English'}. Keep institution names exactly the same across tool calls. Keep next_step under 25 words.` }, { role: 'user', content: [
-    { type: 'text', text: `Nominee registered: ${nominee}\nDocuments we have: ${have}\nClues: ${String(notes).slice(0, 4000)}\nRejection message: ${String(rejection).slice(0, 3000) || 'none'}` },
+    { type: 'text', text: `Nominee registered: ${nominee}\nDocuments we have: ${have}\nClues: ${String(notes).slice(0, 4000)}\nRejection message: ${String(rejection).slice(0, 3000) || 'none'}${lang === 'Hindi' ? '\n\nIMPORTANT: हर उत्तर हिन्दी (देवनागरी) में लिखें: summary, evidence, missing_documents, next_step, reason, fix_steps and every letter. Translate the tool rules too. Keep only institution names, type values, form numbers and links unchanged.' : ''}` },
     ...images.slice(0, 3).map(url => ({ type: 'image_url', image_url: { url } }))
   ] }];
   const assets = [], letters = [], rejections = [], trace = [];
@@ -62,7 +62,7 @@ export default async function handler(req, res) {
       if (!r.ok) throw new Error(r.status === 503 || r.status === 429 ? 'The AI model is busy or over its limit. Please try again in a minute.' : `Model error ${r.status}: ${(await r.text()).slice(0, 200)}`);
       const msg = (await r.json()).choices[0].message;
       messages.push(msg);
-      if (!msg.tool_calls?.length) return res.json({ summary: msg.content, assets, letters, rejections, trace });
+      if (!msg.tool_calls?.length) return res.json({ summary: msg.content, lang, assets, letters, rejections, trace });
       for (const c of msg.tool_calls) {
         let out;
         try { const a = JSON.parse(c.function.arguments); out = run(c.function.name, a); trace.push(`${c.function.name}: ${a.institution || a.type}`); }
@@ -70,10 +70,10 @@ export default async function handler(req, res) {
         messages.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out) });
       }
     }
-    res.json({ summary: 'Stopped at the step limit. Results may be incomplete.', assets, letters, rejections, trace });
+    res.json({ summary: 'Stopped at the step limit. Results may be incomplete.', lang, assets, letters, rejections, trace });
   } catch (e) {
     const message = e.name === 'TimeoutError' ? 'The AI model took too long. Please try again.' : e.message;
-    if (assets.length || rejections.length) return res.json({ summary: `Partial results only. ${message}`, assets, letters, rejections, trace });
+    if (assets.length || rejections.length) return res.json({ summary: `Partial results only. ${message}`, lang, assets, letters, rejections, trace });
     res.status(502).json({ error: message });
   }
 }
