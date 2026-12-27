@@ -42,6 +42,7 @@ export default async function handler(req, res) {
     return 'Unknown tool';
   };
 
+  const start = Date.now();
   try {
     for (let step = 0; step < 8; step++) {
       let r;
@@ -49,9 +50,10 @@ export default async function handler(req, res) {
         r = await fetch(`${LLM_BASE_URL.replace(/\/$/, '')}/chat/completions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${LLM_API_KEY}` },
-          body: JSON.stringify({ model: LLM_MODEL, messages, tools: TOOLS })
+          body: JSON.stringify({ model: LLM_MODEL, messages, tools: TOOLS }),
+          signal: AbortSignal.timeout(Math.max(1000, 50000 - (Date.now() - start)))
         });
-        if (r.ok || ![429, 500, 503].includes(r.status) || attempt === 3) break;
+        if (r.ok || ![429, 500, 503].includes(r.status) || attempt === 2) break;
         await new Promise(done => setTimeout(done, 2000 * 2 ** attempt));
       }
       if (!r.ok) throw new Error(r.status === 503 || r.status === 429 ? 'The AI model is busy or over its limit. Please try again in a minute.' : `Model error ${r.status}: ${(await r.text()).slice(0, 200)}`);
@@ -67,6 +69,7 @@ export default async function handler(req, res) {
     }
     res.json({ summary: 'Stopped at the step limit. Results may be incomplete.', assets, letters, trace });
   } catch (e) {
+    if (e.name === 'TimeoutError') e.message = 'The AI model took too long. Please try again.';
     if (assets.length) return res.json({ summary: `Partial results only. ${e.message}`, assets, letters, trace });
     res.status(502).json({ error: e.message });
   }
