@@ -49,7 +49,7 @@ body::before{display:none}#sky{z-index:-1}
 <label>Screenshots (up to 3; hide ID numbers)<input id="files" type="file" accept="image/*" multiple></label>
 <label>Is a nominee registered?<select id="nominee"><option>unknown</option><option>yes</option><option>no</option></select></label>
 <label>Documents you already have<input id="have" placeholder="Death certificate, passbook"></label>
-<button type="button" id="sample">Try a sample case (made-up data)</button><button id="go">Start the agent</button></form><div id="out" aria-live="polite"></div>
+<label>Was a claim rejected? Paste the message (optional)<textarea id="rejection" rows="3"></textarea></label><label>Results in<select id="lang"><option>English</option><option value="Hindi">हिन्दी</option></select></label><button type="button" id="sample">Try a sample case (made-up data)</button><button id="go">Start the agent</button></form><div id="out" aria-live="polite"></div>
 <p><small>Prototype. It does not submit claims. Confirm every step with the institution. Your text and images are sent to an AI model.</small></p></main>
 <script>
 addEventListener('pointermove',e=>{document.body.style.setProperty('--x',e.clientX+'px');document.body.style.setProperty('--y',e.clientY+'px')});
@@ -75,6 +75,8 @@ function render(d){
     d.letters.filter(l=>l.institution===a.institution).forEach(l=>letter(c,l));
     if(a.source){const s=el('a','','Official site',c);s.href=a.source;s.target='_blank';s.rel='noopener'}
   });
+  (d.rejections||[]).forEach(r=>{const c=el('article','asset');el('div','tag','Rejected claim',c);el('h3','',r.institution,c);el('p','clue',r.reason,c);
+    const ul=el('ol','',null,c);(r.fix_steps||[]).forEach(t=>el('li','',t,ul));letter(c,{institution:r.institution,letter:r.reply_letter})});
   d.letters.filter(l=>!d.assets.some(a=>a.institution===l.institution)).forEach(l=>letter($('out'),l));
   fold(el('article'),'Agent’s note and questions',String(d.summary).replace(/[*#]/g,''));
   const chips=el('div','chips');(d.trace||[]).forEach((t,i)=>el('span','',(i+1)+'. '+t,chips));
@@ -88,7 +90,7 @@ $('go').onclick=async()=>{
   $('go').disabled=true;$('out').textContent='Agent is working…';
   try{
     const images=await Promise.all([...$('files').files].slice(0,3).map(shrink));
-    const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notes:$('notes').value,nominee:$('nominee').value,have:$('have').value,images})});
+    const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notes:$('notes').value,nominee:$('nominee').value,have:$('have').value,rejection:$('rejection').value,lang:$('lang').value,images})});
     const raw=await r.text();let d;try{d=JSON.parse(raw)}catch{throw new Error(`Server error ${r.status}: ${raw.slice(0,200)}`)}
     if(!r.ok)throw new Error(d.error);
     render(d);
