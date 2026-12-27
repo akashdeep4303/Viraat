@@ -56,32 +56,33 @@ addEventListener('pointermove',e=>{document.body.style.setProperty('--x',e.clien
 const $=id=>document.getElementById(id);
 function el(tag,cls,text,parent){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;(parent||$('out')).append(n);return n}
 function fold(parent,title,text){const d=el('details','',null,parent);el('summary','',title,d);el('div','full',text,d);return d}
-const KIND={bank:['🏦','Bank account'],epf:['💼','Provident fund'],insurance:['🛡️','Life insurance']};
+const T=(en,hi)=>document.getElementById('lang').value==='Hindi'?hi:en;
+const kinds=()=>({bank:['🏦',T('Bank account','बैंक खाता')],epf:['💼',T('Provident fund','भविष्य निधि')],insurance:['🛡️',T('Life insurance','जीवन बीमा')]});
 function render(d){
   $('out').textContent='';
   const stats=el('div','stats'),need=d.assets.reduce((n,a)=>n+(a.missing_documents||[]).length,0);
-  [[d.assets.length,'assets found'],[need,'items to collect'],[d.letters.length,'letters ready']].forEach(([v,t])=>{const s=el('div','',null,stats);el('b','',v,s);el('span','',t,s)});
+  [[d.assets.length,T('assets found','संपत्तियाँ मिलीं')],[need,T('items to collect','ज़रूरी दस्तावेज़')],[d.letters.length,T('letters ready','पत्र तैयार')]].forEach(([v,t])=>{const s=el('div','',null,stats);el('b','',v,s);el('span','',t,s)});
   if(String(d.summary).startsWith('Partial'))el('p','',''+d.summary);
   d.assets.forEach(a=>{
-    const k=KIND[a.type]||['📄',a.type],c=el('article','asset');c.dataset.type=a.type;
+    const k=kinds()[a.type]||['📄',a.type],c=el('article','asset');c.dataset.type=a.type;
     el('div','tag',k[1],c);el('h3','',a.institution,c);el('p','clue',''+a.evidence,c);
     const docs=a.missing_documents||[];
     if(docs.length){
-      const count=el('p','','0 of '+docs.length+' collected',c),bar=el('progress','',null,c);bar.max=docs.length;bar.value=0;
+      const count=el('p','','0 / '+docs.length+T(' collected',' जमा'),c),bar=el('progress','',null,c);bar.max=docs.length;bar.value=0;
       docs.forEach(t=>{const l=el('label','tick',null,c),b=el('input','',null,l);b.type='checkbox';l.append(t);
-        b.onchange=()=>{bar.value=c.querySelectorAll('input:checked').length;count.textContent=bar.value+' of '+docs.length+' collected'}});
+        b.onchange=()=>{bar.value=c.querySelectorAll('input:checked').length;count.textContent=bar.value+' / '+docs.length+T(' collected',' जमा')}});
     }
-    fold(c,'What to do next',a.next_step);
+    fold(c,T('What to do next','आगे क्या करें'),a.next_step);
     d.letters.filter(l=>l.institution===a.institution).forEach(l=>letter(c,l));
-    if(a.source){const s=el('a','','Official site',c);s.href=a.source;s.target='_blank';s.rel='noopener'}
+    if(a.source){const s=el('a','',T('Official site','आधिकारिक वेबसाइट'),c);s.href=a.source;s.target='_blank';s.rel='noopener'}
   });
-  (d.rejections||[]).forEach(r=>{const c=el('article','asset');el('div','tag','Rejected claim',c);el('h3','',r.institution,c);el('p','clue',r.reason,c);
+  (d.rejections||[]).forEach(r=>{const c=el('article','asset');el('div','tag',T('Rejected claim','अस्वीकृत दावा'),c);el('h3','',r.institution,c);el('p','clue',r.reason,c);
     const ul=el('ol','',null,c);(r.fix_steps||[]).forEach(t=>el('li','',t,ul));letter(c,{institution:r.institution,letter:r.reply_letter})});
   d.letters.filter(l=>!d.assets.some(a=>a.institution===l.institution)).forEach(l=>letter($('out'),l));
-  fold(el('article'),'Agent’s note and questions',String(d.summary).replace(/[*#]/g,''));
+  fold(el('article'),T('Agent’s note and questions','एजेंट का संदेश और प्रश्न'),String(d.summary).replace(/[*#]/g,''));
   const chips=el('div','chips');(d.trace||[]).forEach((t,i)=>el('span','',(i+1)+'. '+t,chips));
 }
-function letter(parent,l){const f=fold(parent,'Letter to '+l.institution,l.letter),b=el('button','','Copy letter',f);b.type='button';
+function letter(parent,l){const f=fold(parent,T('Letter to ','पत्र: ')+l.institution,l.letter),b=el('button','',T('Copy letter','पत्र कॉपी करें'),f);b.type='button';
   b.onclick=()=>navigator.clipboard.writeText(l.letter).then(()=>b.textContent='Copied ✓',()=>b.textContent='Select the text to copy')}
 const card=t=>{const a=document.createElement('article');a.textContent=t;$('out').append(a)};
 async function shrink(file){const b=await createImageBitmap(file),s=Math.min(1,1200/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}
@@ -94,6 +95,7 @@ $('go').onclick=async()=>{
     const raw=await r.text();let d;try{d=JSON.parse(raw)}catch{throw new Error(`Server error ${r.status}: ${raw.slice(0,200)}`)}
     if(!r.ok)throw new Error(d.error);
     render(d);
+    if($('lang').value==='Hindi'&&d.lang!=='Hindi')$('out').prepend(Object.assign(document.createElement('p'),{textContent:'Hindi is not active on the server. Update api/agent.js and redeploy.'}));
   }catch(e){$('out').textContent='Something went wrong: '+e.message}
   $('go').disabled=false;
 };
