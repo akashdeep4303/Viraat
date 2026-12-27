@@ -43,6 +43,7 @@ body::before{display:none}#sky{z-index:-1}
 #out details button{width:auto;background:var(--wax);color:#f6e7c2;box-shadow:none;padding:8px 18px}
 #out .chips{display:block}#out .chips span{display:block;color:var(--ink);font-size:.85rem;padding:3px 0;border-bottom:1px solid var(--line)}
 #out>p{color:var(--ink)}
+#out article.shield{border-left:8px solid var(--wax)}#out article.shield::after{content:"!";font-size:2rem}
 </style></head><body>
 <main><header><div class="diya" aria-hidden="true"><div class="flame"></div><div class="bowl"></div></div><h1>विरासत</h1><p><b>Virasat</b> · Bring what a loved one left behind into the light.</p><div class="lamps"><div class="lamp" data-k="bank"><b>₹</b>Bank</div><div class="lamp" data-k="epf"><b>✦</b>PF</div><div class="lamp" data-k="insurance"><b>☂</b>Insurance</div></div></header><form onsubmit="return false">
 <label>What do you know? (Hindi or English)<textarea id="notes" rows="5" placeholder="My father worked at a private company. He got SMS messages from a bank..."></textarea></label>
@@ -63,6 +64,7 @@ function render(d){
   const stats=el('div','stats'),need=d.assets.reduce((n,a)=>n+(a.missing_documents||[]).length,0);
   [[d.assets.length,T('assets found','संपत्तियाँ मिलीं')],[need,T('items to collect','ज़रूरी दस्तावेज़')],[d.letters.length,T('letters ready','पत्र तैयार')]].forEach(([v,t])=>{const s=el('div','',null,stats);el('b','',v,s);el('span','',t,s)});
   if(String(d.summary).startsWith('Partial'))el('p','',''+d.summary);
+  (d.flags||[]).forEach(f=>{const c=el('article','asset shield');el('div','tag',T('Rejection shield','अस्वीकृति से बचाव'),c);el('h3','',f.issue,c);el('p','clue',f.seen_in,c);el('p','',f.what_to_do,c)});
   d.assets.forEach(a=>{
     const k=kinds()[a.type]||['📄',a.type],c=el('article','asset');c.dataset.type=a.type;
     el('div','tag',k[1],c);el('h3','',a.institution,c);el('p','clue',''+a.evidence,c);
@@ -86,7 +88,7 @@ function letter(parent,l){const f=fold(parent,T('Letter to ','पत्र: ')+l
   b.onclick=()=>navigator.clipboard.writeText(l.letter).then(()=>b.textContent='Copied ✓',()=>b.textContent='Select the text to copy')}
 const card=t=>{const a=document.createElement('article');a.textContent=t;$('out').append(a)};
 async function shrink(file){const b=await createImageBitmap(file),s=Math.min(1,1200/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}
-$('sample').onclick=()=>{$('notes').value='My late father Ramesh (made-up) had a savings account at Example Bank. His salary slip from Example Textiles shows a PF deduction. I found a premium receipt from Example Life Insurance.';$('have').value='Death certificate';$('nominee').value='unknown'};
+$('sample').onclick=()=>{$('notes').value='My late father Ramesh (made-up) had a savings account at Example Bank. His salary slip from Example Textiles shows a PF deduction. I found a premium receipt from Example Life Insurance. His death certificate says Ramesh Kumar, but the bank passbook says R. K. Sharma.';$('have').value='Death certificate';$('nominee').value='unknown'};
 $('go').onclick=async()=>{
   $('go').disabled=true;$('out').textContent='Agent is working…';
   try{
