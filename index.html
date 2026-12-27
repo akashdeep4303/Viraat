@@ -51,7 +51,7 @@ body::before{display:none}#sky{z-index:-1}
 <label>Is a nominee registered?<select id="nominee"><option>unknown</option><option>yes</option><option>no</option></select></label>
 <label>Documents you already have<input id="have" placeholder="Death certificate, passbook"></label>
 <label>Was a claim rejected? Paste the message (optional)<textarea id="rejection" rows="3"></textarea></label><label>Results in<select id="lang"><option>English</option><option value="Hindi">हिन्दी</option></select></label><button type="button" id="sample">Try a sample case (made-up data)</button><button id="go">Start the agent</button></form><div id="out" aria-live="polite"></div>
-<p><small>Prototype. It does not submit claims. Confirm every step with the institution. Your text and images are sent to an AI model.</small></p></main>
+<p><small>Prototype. It does not submit claims. Confirm every step with the institution. A nominee is not always the legal owner of the money, so check who the legal heirs are. Your text and images are sent to an AI model.</small></p></main>
 <script>
 addEventListener('pointermove',e=>{document.body.style.setProperty('--x',e.clientX+'px');document.body.style.setProperty('--y',e.clientY+'px')});
 const $=id=>document.getElementById(id);
