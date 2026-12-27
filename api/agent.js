@@ -1,4 +1,4 @@
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 300 };
 
 const PLAYBOOK = {
   bank: { source: 'https://udgam.rbi.org.in', steps: 'Search UDGAM for unclaimed deposits, then file the claim with the bank holding the account. Active accounts are claimed directly at the bank.',
@@ -50,8 +50,8 @@ export default async function handler(req, res) {
         r = await fetch(`${LLM_BASE_URL.replace(/\/$/, '')}/chat/completions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${LLM_API_KEY}` },
-          body: JSON.stringify({ model: LLM_MODEL, messages, tools: TOOLS }),
-          signal: AbortSignal.timeout(Math.max(1000, 50000 - (Date.now() - start)))
+          body: JSON.stringify({ model: LLM_MODEL, messages, tools: TOOLS, reasoning_effort: 'low' }),
+          signal: AbortSignal.timeout(Math.max(1000, 280000 - (Date.now() - start)))
         });
         if (r.ok || ![429, 500, 503].includes(r.status) || attempt === 2) break;
         await new Promise(done => setTimeout(done, 2000 * 2 ** attempt));
@@ -69,8 +69,8 @@ export default async function handler(req, res) {
     }
     res.json({ summary: 'Stopped at the step limit. Results may be incomplete.', assets, letters, trace });
   } catch (e) {
-    if (e.name === 'TimeoutError') e.message = 'The AI model took too long. Please try again.';
-    if (assets.length) return res.json({ summary: `Partial results only. ${e.message}`, assets, letters, trace });
-    res.status(502).json({ error: e.message });
+    const message = e.name === 'TimeoutError' ? 'The AI model took too long. Please try again.' : e.message;
+    if (assets.length) return res.json({ summary: `Partial results only. ${message}`, assets, letters, trace });
+    res.status(502).json({ error: message });
   }
 }
