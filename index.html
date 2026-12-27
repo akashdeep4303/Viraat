@@ -30,6 +30,19 @@ button:hover{filter:brightness(1.1)}button:disabled{opacity:.6}
 :root,:root[data-theme=dark]{--bg:#1d130a;--bg2:#4a3018;--ink:#fbefd8;--card:#2a1b0ee8;--line:#d9a55a55;--gold:#f0bb62}
 @media(prefers-color-scheme:light){:root:not([data-theme=light]){color-scheme:light}:root:not([data-theme=dark]){--bg:#e9d7b0;--bg2:#f6ead0;--ink:#3a240f;--card:#fbf1dcee;--line:#7a4c1c55;--gold:#8a4b08}}
 body::before{display:none}#sky{z-index:-1}
+#out{--paper:#f1dfb4;--sepia:#3a240f;--wax:#8e2a1c}
+#out>*{color:var(--sepia)}
+#out .stats,#out article{background:linear-gradient(150deg,#f6e7c2,#e2c78f);border:0;border-radius:3px;box-shadow:0 8px 20px #0007;backdrop-filter:none;animation:none}
+#out .stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:12px;margin:22px 0}.stats b{display:block;font:2.6rem/1.2 'Rozha One',serif;color:var(--wax)}
+#out article{position:relative;padding:24px;margin:26px 0;white-space:pre-wrap;font-family:Georgia,serif}
+#out article.asset{white-space:normal;outline:1px solid #7a4c1c88;outline-offset:-8px}
+#out article.asset::after{content:"विरासत";position:absolute;top:-14px;right:16px;width:68px;height:68px;border-radius:50%;background:var(--wax);color:#f6e7c2;display:grid;place-items:center;font-size:.85rem;border:4px double #f6e7c2;transform:rotate(-10deg)}
+#out h3{font:400 1.7rem/1.25 'Rozha One',serif;margin:4px 0 8px;padding-right:80px}#out .tag{color:var(--wax);font-weight:700}#out .clue{font-style:italic;border-bottom:1px solid #7a4c1c66;padding-bottom:10px}
+#out progress{width:100%;height:8px;accent-color:var(--wax)}#out label.tick{display:flex;gap:10px;font-weight:400;margin:6px 0}#out label.tick input{width:auto;margin:0;accent-color:var(--wax)}#out label.tick:has(:checked){text-decoration:line-through;opacity:.6}
+#out details{border-top:1px dashed #7a4c1c99;padding:10px 0}#out summary{cursor:pointer;font-weight:700}#out .full{white-space:pre-wrap;margin:10px 0}#out a{color:var(--wax)}
+#out details button{width:auto;background:var(--wax);color:#f6e7c2;box-shadow:none;padding:8px 18px}
+#out .chips{display:block}#out .chips span{display:block;color:var(--ink);font-size:.85rem;padding:3px 0;border-bottom:1px solid var(--line)}
+#out>p{color:var(--ink)}
 </style></head><body>
 <main><header><div class="diya" aria-hidden="true"><div class="flame"></div><div class="bowl"></div></div><h1>विरासत</h1><p><b>Virasat</b> · Bring what a loved one left behind into the light.</p><div class="lamps"><div class="lamp" data-k="bank"><b>₹</b>Bank</div><div class="lamp" data-k="epf"><b>✦</b>PF</div><div class="lamp" data-k="insurance"><b>☂</b>Insurance</div></div></header><form onsubmit="return false">
 <label>What do you know? (Hindi or English)<textarea id="notes" rows="5" placeholder="My father worked at a private company. He got SMS messages from a bank..."></textarea></label>
@@ -41,6 +54,33 @@ body::before{display:none}#sky{z-index:-1}
 <script>
 addEventListener('pointermove',e=>{document.body.style.setProperty('--x',e.clientX+'px');document.body.style.setProperty('--y',e.clientY+'px')});
 const $=id=>document.getElementById(id);
+function el(tag,cls,text,parent){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;(parent||$('out')).append(n);return n}
+function fold(parent,title,text){const d=el('details','',null,parent);el('summary','',title,d);el('div','full',text,d);return d}
+const KIND={bank:['🏦','Bank account'],epf:['💼','Provident fund'],insurance:['🛡️','Life insurance']};
+function render(d){
+  $('out').textContent='';
+  const stats=el('div','stats'),need=d.assets.reduce((n,a)=>n+(a.missing_documents||[]).length,0);
+  [[d.assets.length,'assets found'],[need,'items to collect'],[d.letters.length,'letters ready']].forEach(([v,t])=>{const s=el('div','',null,stats);el('b','',v,s);el('span','',t,s)});
+  if(String(d.summary).startsWith('Partial'))el('p','',''+d.summary);
+  d.assets.forEach(a=>{
+    const k=KIND[a.type]||['📄',a.type],c=el('article','asset');c.dataset.type=a.type;
+    el('div','tag',k[1],c);el('h3','',a.institution,c);el('p','clue',''+a.evidence,c);
+    const docs=a.missing_documents||[];
+    if(docs.length){
+      const count=el('p','','0 of '+docs.length+' collected',c),bar=el('progress','',null,c);bar.max=docs.length;bar.value=0;
+      docs.forEach(t=>{const l=el('label','tick',null,c),b=el('input','',null,l);b.type='checkbox';l.append(t);
+        b.onchange=()=>{bar.value=c.querySelectorAll('input:checked').length;count.textContent=bar.value+' of '+docs.length+' collected'}});
+    }
+    fold(c,'What to do next',a.next_step);
+    d.letters.filter(l=>l.institution===a.institution).forEach(l=>letter(c,l));
+    if(a.source){const s=el('a','','Official site',c);s.href=a.source;s.target='_blank';s.rel='noopener'}
+  });
+  d.letters.filter(l=>!d.assets.some(a=>a.institution===l.institution)).forEach(l=>letter($('out'),l));
+  fold(el('article'),'Agent’s note and questions',String(d.summary).replace(/[*#]/g,''));
+  const chips=el('div','chips');(d.trace||[]).forEach((t,i)=>el('span','',(i+1)+'. '+t,chips));
+}
+function letter(parent,l){const f=fold(parent,'Letter to '+l.institution,l.letter),b=el('button','','Copy letter',f);b.type='button';
+  b.onclick=()=>navigator.clipboard.writeText(l.letter).then(()=>b.textContent='Copied ✓',()=>b.textContent='Select the text to copy')}
 const card=t=>{const a=document.createElement('article');a.textContent=t;$('out').append(a)};
 async function shrink(file){const b=await createImageBitmap(file),s=Math.min(1,1200/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}
 $('sample').onclick=()=>{$('notes').value='My late father Ramesh (made-up) had a savings account at Example Bank. His salary slip from Example Textiles shows a PF deduction. I found a premium receipt from Example Life Insurance.';$('have').value='Death certificate';$('nominee').value='unknown'};
@@ -51,10 +91,7 @@ $('go').onclick=async()=>{
     const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notes:$('notes').value,nominee:$('nominee').value,have:$('have').value,images})});
     const raw=await r.text();let d;try{d=JSON.parse(raw)}catch{throw new Error(`Server error ${r.status}: ${raw.slice(0,200)}`)}
     if(!r.ok)throw new Error(d.error);
-    $('out').textContent='';card(d.summary);
-    d.assets.forEach(a=>card(`${a.institution} (${a.type})\nEvidence: ${a.evidence}\nMissing: ${(a.missing_documents||[]).join(', ')||'none listed'}\nNext: ${a.next_step}\nSource: ${a.source}`));
-    d.letters.forEach(l=>card(`Letter to ${l.institution}\n\n${l.letter}`));
-    card('What the agent did\n'+d.trace.join('\n'));
+    render(d);
   }catch(e){$('out').textContent='Something went wrong: '+e.message}
   $('go').disabled=false;
 };
@@ -73,5 +110,5 @@ const W=c.width,H=c.height,w=Math.min(210,W*.42),h=w*1.3;
 [[.04,.18],[.96,.3],[.02,.82],[.98,.85]].forEach(([fx,fy],k)=>{for(let i=0;i<5;i++)sheet(fx*W+(rnd()-.5)*40,fy*H-i*9,w,h,(rnd()-.5)*.5,titles[(k+i)%5])})}
 draw();addEventListener('resize',draw);
 const out=document.getElementById('out');
-new MutationObserver(()=>document.querySelectorAll('.lamp').forEach(l=>l.classList.toggle('on',out.textContent.includes('('+l.dataset.k+')')))).observe(out,{childList:true,subtree:true})})();
+new MutationObserver(()=>document.querySelectorAll('.lamp').forEach(l=>l.classList.toggle('on',!!out.querySelector('[data-type="'+l.dataset.k+'"]')))).observe(out,{childList:true,subtree:true})})();
 </script></body></html>
